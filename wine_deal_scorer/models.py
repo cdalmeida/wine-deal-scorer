@@ -25,8 +25,9 @@ class Offer:
 
     @property
     def display_name(self) -> str:
-        if self.wine_name_raw:
-            return self.wine_name_raw
+        normalized_name = " ".join(self.wine_name_raw.split()) if self.wine_name_raw else ""
+        if normalized_name:
+            return normalized_name
         return "Unknown wine offer"
 
     @property
@@ -40,7 +41,10 @@ class Offer:
 @dataclass(frozen=True)
 class SourceResult:
     source: str
-    offers: list[Offer]
+    offers: tuple[Offer, ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "offers", tuple(self.offers))
 
 
 @dataclass(frozen=True)

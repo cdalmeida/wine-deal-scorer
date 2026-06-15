@@ -13,6 +13,8 @@ def normalize_text(value: str | None) -> str:
 
 
 def stable_hash(value: str, length: int = 16) -> str:
+    if not 1 <= length <= 64:
+        raise ValueError("hash length must be between 1 and 64")
     return hashlib.sha256(value.encode("utf-8")).hexdigest()[:length]
 
 
