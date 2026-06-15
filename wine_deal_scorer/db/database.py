@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -15,11 +16,11 @@ class Database:
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         schema_path = Path(__file__).with_name("schema.sql")
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.executescript(schema_path.read_text(encoding="utf-8"))
 
     def offer_exists(self, source: str, source_offer_id: str) -> bool:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             row = conn.execute(
                 "SELECT 1 FROM offers WHERE source = ? AND source_offer_id = ?",
                 (source, source_offer_id),
@@ -27,14 +28,10 @@ class Database:
         return row is not None
 
     def insert_offer(self, offer: Offer) -> int:
-        existing = self._find_offer_id(offer.source, offer.source_offer_id)
-        if existing is not None:
-            return existing
-
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             cursor = conn.execute(
                 """
-                INSERT INTO offers (
+                INSERT OR IGNORE INTO offers (
                   source, source_offer_id, url, detected_at, wine_name_raw,
                   producer_raw, vintage_raw, region_raw, variety_raw, offer_price,
                   claimed_retail_price, claimed_best_web_price, shipping_terms,
@@ -60,15 +57,26 @@ class Database:
                     offer.raw_payload,
                 ),
             )
-            return int(cursor.lastrowid)
+            if cursor.rowcount == 1:
+                return int(cursor.lastrowid)
+
+            row = conn.execute(
+                "SELECT id FROM offers WHERE source = ? AND source_offer_id = ?",
+                (offer.source, offer.source_offer_id),
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("failed to insert or find offer")
+        return int(row["id"])
 
     def mark_notified(self, offer_id: int) -> None:
         notified_at = datetime.now(UTC).isoformat()
-        with self._connect() as conn:
-            conn.execute("UPDATE offers SET notified_at = ? WHERE id = ?", (notified_at, offer_id))
+        with closing(self._connect()) as conn, conn:
+            cursor = conn.execute("UPDATE offers SET notified_at = ? WHERE id = ?", (notified_at, offer_id))
+            if cursor.rowcount == 0:
+                raise ValueError(f"unknown offer id: {offer_id}")
 
     def list_recent(self, limit: int = 10) -> list[dict[str, Any]]:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             rows = conn.execute(
                 """
                 SELECT id, source, source_offer_id, url, detected_at, wine_name_raw,
@@ -80,14 +88,6 @@ class Database:
                 (limit,),
             ).fetchall()
         return [dict(row) for row in rows]
-
-    def _find_offer_id(self, source: str, source_offer_id: str) -> int | None:
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT id FROM offers WHERE source = ? AND source_offer_id = ?",
-                (source, source_offer_id),
-            ).fetchone()
-        return None if row is None else int(row["id"])
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path)
