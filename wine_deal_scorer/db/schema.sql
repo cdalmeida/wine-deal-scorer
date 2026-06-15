@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS offers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  source TEXT NOT NULL,
+  source_offer_id TEXT NOT NULL,
+  url TEXT,
+  detected_at TEXT NOT NULL,
+  wine_name_raw TEXT,
+  producer_raw TEXT,
+  vintage_raw TEXT,
+  region_raw TEXT,
+  variety_raw TEXT,
+  offer_price REAL,
+  claimed_retail_price REAL,
+  claimed_best_web_price REAL,
+  shipping_terms TEXT,
+  raw_text TEXT NOT NULL,
+  raw_html_hash TEXT,
+  raw_payload TEXT,
+  notified_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(source, source_offer_id)
+);
