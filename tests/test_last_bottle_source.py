@@ -3,19 +3,89 @@ from pathlib import Path
 from wine_deal_scorer.sources.last_bottle import LastBottleClient, parse_last_bottle_offer
 
 
+def _parse(html: str):
+    return parse_last_bottle_offer(html, "https://www.lastbottlewines.com/")
+
+
 def test_parse_last_bottle_offer_extracts_basic_fields():
     html = Path("tests/fixtures/last_bottle_offer.html").read_text(encoding="utf-8")
 
-    offer = parse_last_bottle_offer(html, "https://www.lastbottlewines.com/")
+    offer = _parse(html)
 
     assert offer.source == "last_bottle"
+    assert offer.source_offer_id
     assert offer.wine_name_raw == "2021 Example Producer Napa Valley Cabernet Sauvignon"
     assert offer.vintage_raw == "2021"
     assert offer.offer_price == 59.95
     assert offer.claimed_retail_price == 90.0
     assert offer.shipping_terms == "Free shipping on 2 or more bottles."
     assert offer.url == "https://www.lastbottlewines.com/products/example-producer-cabernet"
+    assert "classic Napa Cabernet" in offer.raw_text
     assert offer.raw_html_hash is not None
+    assert offer.detected_at.tzinfo is not None
+    assert offer.detected_at.utcoffset() is not None
+
+
+def test_parse_last_bottle_offer_prefers_semantic_offer_price_over_earlier_retail():
+    html = """
+    <main>
+      <h1>2020 Example Producer Pinot Noir</h1>
+      <div class="retail">Retail: $90</div>
+      <div class="savings">Savings: $30</div>
+      <div class="price">$59.95</div>
+      <a href="/products/example-producer-pinot">View offer</a>
+    </main>
+    """
+
+    offer = _parse(html)
+
+    assert offer.offer_price == 59.95
+    assert offer.claimed_retail_price == 90.0
+
+
+def test_parse_last_bottle_offer_supports_comma_separated_prices():
+    html = """
+    <main>
+      <h1>2019 Example Producer Library Cabernet</h1>
+      <div class="price">$1,200.00</div>
+      <div class="retail">Retail: $1,500</div>
+      <a href="/products/example-producer-library-cabernet">View offer</a>
+    </main>
+    """
+
+    offer = _parse(html)
+
+    assert offer.offer_price == 1200.0
+    assert offer.claimed_retail_price == 1500.0
+
+
+def test_source_offer_id_ignores_marketing_copy_changes():
+    html = """
+    <main>
+      <h1>2021 Example Producer Napa Valley Cabernet Sauvignon</h1>
+      <div class="price">$59.95</div>
+      <div class="retail">Retail: $90</div>
+      <p>Free shipping on 2 or more bottles.</p>
+      <a href="/products/example-producer-cabernet">View offer</a>
+      <section>A classic Napa Cabernet with cassis.</section>
+    </main>
+    """
+    changed_copy_html = """
+    <main>
+      <h1>2021 Example Producer Napa Valley Cabernet Sauvignon</h1>
+      <div class="price">$59.95</div>
+      <div class="retail">Retail: $90</div>
+      <p>Free shipping today only.</p>
+      <a href="/products/example-producer-cabernet">View offer</a>
+      <section>New copy about graphite and polished tannins.</section>
+    </main>
+    """
+
+    offer = _parse(html)
+    changed_copy_offer = _parse(changed_copy_html)
+
+    assert changed_copy_offer.source_offer_id == offer.source_offer_id
+    assert changed_copy_offer.raw_html_hash != offer.raw_html_hash
 
 
 def test_last_bottle_client_fetches_with_injected_session():
