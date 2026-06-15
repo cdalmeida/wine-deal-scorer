@@ -1,0 +1,11 @@
+database_path: ./data/wine_deals.sqlite3
+sources:
+  last_bottle:
+    enabled: true
+    url: "https://www.lastbottlewines.com/"
+  gmail:
+    enabled: true
+    query: 'from:(lastbottlewines.com OR lastbottle.com) newer_than:7d'
+notifications:
+  enabled: true
+  channel: email
