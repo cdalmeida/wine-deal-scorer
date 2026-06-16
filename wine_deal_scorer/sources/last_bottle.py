@@ -42,7 +42,7 @@ def parse_last_bottle_offer(html: str, base_url: str) -> Offer:
     source_offer_id = _stable_last_bottle_offer_id(
         title=title,
         offer_price=offer_price,
-        offer_url=offer_url,
+        url=url,
         raw_html_hash=raw_html_hash,
     )
 
@@ -133,18 +133,20 @@ def _find_vintage(text: str) -> str | None:
 def _stable_last_bottle_offer_id(
     title: str | None,
     offer_price: float | None,
-    offer_url: str | None,
+    url: str | None,
     raw_html_hash: str,
 ) -> str:
-    if not title and not offer_url and offer_price is None:
+    normalized_url = normalize_text(url)
+    normalized_title = normalize_text(title)
+    if not normalized_url and not normalized_title:
         return raw_html_hash
 
     price_text = "" if offer_price is None else f"{offer_price:.2f}"
     identity = "|".join(
         [
             "last_bottle",
-            normalize_text(offer_url),
-            normalize_text(title),
+            normalized_url,
+            normalized_title,
             price_text,
         ]
     )

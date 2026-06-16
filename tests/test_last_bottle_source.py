@@ -3,8 +3,8 @@ from pathlib import Path
 from wine_deal_scorer.sources.last_bottle import LastBottleClient, parse_last_bottle_offer
 
 
-def _parse(html: str):
-    return parse_last_bottle_offer(html, "https://www.lastbottlewines.com/")
+def _parse(html: str, base_url: str = "https://www.lastbottlewines.com/"):
+    return parse_last_bottle_offer(html, base_url)
 
 
 def test_parse_last_bottle_offer_extracts_basic_fields():
@@ -86,6 +86,37 @@ def test_source_offer_id_ignores_marketing_copy_changes():
 
     assert changed_copy_offer.source_offer_id == offer.source_offer_id
     assert changed_copy_offer.raw_html_hash != offer.raw_html_hash
+
+
+def test_source_offer_id_uses_base_url_when_no_offer_anchor_exists():
+    html = """
+    <main>
+      <h1>2021 Example Producer Napa Valley Cabernet Sauvignon</h1>
+      <div class="price">$59.95</div>
+      <a href="/about">About Last Bottle</a>
+    </main>
+    """
+
+    offer = _parse(html, "https://www.lastbottlewines.com/")
+    alternate_base_offer = _parse(html, "https://lastbottle.example/")
+
+    assert offer.url == "https://www.lastbottlewines.com/"
+    assert alternate_base_offer.url == "https://lastbottle.example/"
+    assert alternate_base_offer.source_offer_id != offer.source_offer_id
+
+
+def test_price_only_parse_uses_raw_html_hash_as_source_offer_id():
+    html = """
+    <main>
+      <div class="price">$59.95</div>
+    </main>
+    """
+
+    offer = _parse(html, "")
+
+    assert offer.wine_name_raw is None
+    assert offer.url == ""
+    assert offer.source_offer_id == offer.raw_html_hash
 
 
 def test_last_bottle_client_fetches_with_injected_session():
