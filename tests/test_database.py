@@ -66,6 +66,22 @@ def test_insert_offer_result_reports_whether_inserted(tmp_path):
     assert len(db.list_recent(limit=10)) == 1
 
 
+def test_get_offer_by_source_id_returns_notification_state(tmp_path):
+    db = Database(tmp_path / "wine.sqlite3")
+    db.initialize()
+    offer_id = db.insert_offer(sample_offer())
+
+    stored = db.get_offer_by_source_id("last_bottle", "offer-1")
+    missing = db.get_offer_by_source_id("last_bottle", "missing")
+
+    assert stored is not None
+    assert stored["id"] == offer_id
+    assert stored["source"] == "last_bottle"
+    assert stored["source_offer_id"] == "offer-1"
+    assert stored["notified_at"] is None
+    assert missing is None
+
+
 def test_insert_offer_returns_existing_id_after_interleaved_duplicate_insert(tmp_path, monkeypatch):
     db_path = tmp_path / "wine.sqlite3"
     db = Database(db_path)

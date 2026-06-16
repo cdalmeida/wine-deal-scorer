@@ -1,9 +1,14 @@
 import base64
 import json
+import stat
 from datetime import UTC, datetime
 from pathlib import Path
 
-from wine_deal_scorer.sources.gmail_offers import GmailOfferClient, parse_gmail_message
+from wine_deal_scorer.sources.gmail_offers import (
+    GmailOfferClient,
+    _write_private_token,
+    parse_gmail_message,
+)
 
 
 def _encoded_body(text: str) -> str:
@@ -218,3 +223,12 @@ def test_gmail_client_fetches_messages_with_injected_service():
 
     assert len(offers) == 1
     assert offers[0].source == "gmail"
+
+
+def test_write_private_token_uses_owner_read_write_permissions(tmp_path):
+    token_path = tmp_path / "credentials" / "gmail_token.json"
+
+    _write_private_token(token_path, '{"token": true}')
+
+    assert token_path.read_text(encoding="utf-8") == '{"token": true}'
+    assert stat.S_IMODE(token_path.stat().st_mode) == 0o600

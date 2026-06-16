@@ -55,9 +55,26 @@ def run_once(
                 inserted += 1
             else:
                 duplicates += 1
-                continue
 
             if config.notifications.enabled and notifier is not None:
+                if not was_inserted:
+                    existing_offer = db.get_offer_by_source_id(
+                        offer.source,
+                        offer.source_offer_id,
+                    )
+                    if existing_offer is None:
+                        logger.warning(
+                            "duplicate_offer_lookup_failed",
+                            extra={
+                                "source": offer.source,
+                                "source_offer_id": offer.source_offer_id,
+                            },
+                        )
+                        errors += 1
+                        continue
+                    if existing_offer["notified_at"] is not None:
+                        continue
+
                 try:
                     result = notifier.send_offer(offer)
                 except Exception as exc:

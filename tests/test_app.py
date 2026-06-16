@@ -11,6 +11,7 @@ from wine_deal_scorer.config import (
     SmtpConfig,
     SourceConfig,
 )
+from wine_deal_scorer.db.database import Database
 from wine_deal_scorer.models import NotificationResult, Offer
 
 
@@ -106,6 +107,42 @@ def test_run_once_counts_duplicate_without_notification(tmp_path):
     assert len(notifier.sent) == 1
 
 
+def test_run_once_retries_unnotified_duplicate_and_marks_notified(tmp_path):
+    class Source:
+        def fetch_offers(self):
+            return [sample_offer()]
+
+    class FailingNotifier:
+        def send_offer(self, offer):
+            return NotificationResult(sent=False, error="smtp unavailable")
+
+    class SuccessfulNotifier:
+        def __init__(self):
+            self.sent = []
+
+        def send_offer(self, offer):
+            self.sent.append(offer)
+            return NotificationResult(sent=True)
+
+    config = sample_config(tmp_path)
+
+    first_summary = run_once(config=config, sources=[Source()], notifier=FailingNotifier())
+    stored_after_failure = Database(config.database_path).list_recent(limit=1)[0]
+    successful_notifier = SuccessfulNotifier()
+    retry_summary = run_once(
+        config=config,
+        sources=[Source()],
+        notifier=successful_notifier,
+    )
+    stored_after_retry = Database(config.database_path).list_recent(limit=1)[0]
+
+    assert first_summary == RunSummary(seen=1, inserted=1, duplicates=0, notified=0, errors=1)
+    assert stored_after_failure["notified_at"] is None
+    assert retry_summary == RunSummary(seen=1, inserted=0, duplicates=1, notified=1, errors=0)
+    assert len(successful_notifier.sent) == 1
+    assert stored_after_retry["notified_at"] is not None
+
+
 def test_run_once_uses_insert_result_to_avoid_duplicate_notification(tmp_path, monkeypatch):
     class Source:
         def fetch_offers(self):
@@ -120,6 +157,9 @@ def test_run_once_uses_insert_result_to_avoid_duplicate_notification(tmp_path, m
 
         def insert_offer_result(self, offer):
             return 42, False
+
+        def get_offer_by_source_id(self, source, source_offer_id):
+            return {"id": 42, "notified_at": "2026-06-15T12:00:00+00:00"}
 
         def mark_notified(self, offer_id):
             raise AssertionError("duplicates must not be marked notified")

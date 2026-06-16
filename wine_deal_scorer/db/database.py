@@ -72,6 +72,19 @@ class Database:
             raise RuntimeError("failed to insert or find offer")
         return int(row["id"]), False
 
+    def get_offer_by_source_id(self, source: str, source_offer_id: str) -> dict[str, Any] | None:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """
+                SELECT id, source, source_offer_id, url, detected_at, wine_name_raw,
+                       offer_price, shipping_terms, notified_at
+                FROM offers
+                WHERE source = ? AND source_offer_id = ?
+                """,
+                (source, source_offer_id),
+            ).fetchone()
+        return None if row is None else dict(row)
+
     def mark_notified(self, offer_id: int) -> None:
         notified_at = datetime.now(UTC).isoformat()
         with closing(self._connect()) as conn, conn:

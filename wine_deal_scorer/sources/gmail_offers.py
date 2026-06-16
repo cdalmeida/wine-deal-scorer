@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -68,9 +69,30 @@ class GmailOfferClient:
                     str(self.client_secret_path), SCOPES
                 )
                 creds = flow.run_local_server(port=0)
-            self.token_path.parent.mkdir(parents=True, exist_ok=True)
-            self.token_path.write_text(creds.to_json(), encoding="utf-8")
+            _write_private_token(self.token_path, creds.to_json())
         return build("gmail", "v1", credentials=creds)
+
+
+def _write_private_token(token_path: Path, token_json: str) -> None:
+    should_chmod_parent = (
+        not token_path.parent.exists() or token_path.parent.name == "credentials"
+    )
+    token_path.parent.mkdir(parents=True, exist_ok=True)
+    if should_chmod_parent:
+        _chmod_where_possible(token_path.parent, 0o700)
+    fd = os.open(token_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as token_file:
+            token_file.write(token_json)
+    finally:
+        _chmod_where_possible(token_path, 0o600)
+
+
+def _chmod_where_possible(path: Path, mode: int) -> None:
+    try:
+        path.chmod(mode)
+    except OSError:
+        pass
 
 
 def parse_gmail_message(message: dict[str, Any]) -> Offer:

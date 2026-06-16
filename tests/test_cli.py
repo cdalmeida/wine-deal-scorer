@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from wine_deal_scorer.config import (
     SmtpConfig,
     SourceConfig,
 )
+from wine_deal_scorer.models import NotificationResult
 
 
 def test_cli_help_runs():
@@ -110,3 +112,56 @@ def test_cli_supports_config_before_or_after_subcommand(tmp_path, monkeypatch, a
 
     assert cli.main() == 0
     assert seen_config_paths == [str(config_path)]
+
+
+def test_cli_test_notification_formats_sample_and_returns_zero_without_smtp_config(
+    tmp_path, monkeypatch, capsys
+):
+    import main as cli
+
+    monkeypatch.setattr(sys, "argv", ["main.py", "test-notification"])
+    monkeypatch.setattr(cli, "load_config", lambda config_path: sample_config(tmp_path))
+
+    exit_code = cli.main()
+    output = capsys.readouterr().out
+
+    assert exit_code == 0
+    assert "Wine Agent: New Test offer detected" in output
+    assert "This is a test notification from Wine Deal Scorer." in output
+    assert "not sent: Missing SMTP config:" in output
+
+
+def test_cli_test_notification_returns_nonzero_when_configured_send_fails(
+    tmp_path, monkeypatch, capsys
+):
+    import main as cli
+
+    config = replace(
+        sample_config(tmp_path),
+        smtp=SmtpConfig(
+            host="smtp.example.com",
+            port=587,
+            user=None,
+            password=None,
+            email_from="from@example.com",
+            email_to="to@example.com",
+        ),
+    )
+
+    class FailingEmailNotifier:
+        def __init__(self, smtp_config):
+            self.smtp_config = smtp_config
+
+        def send_offer(self, offer):
+            return NotificationResult(sent=False, error="connection refused")
+
+    monkeypatch.setattr(sys, "argv", ["main.py", "test-notification"])
+    monkeypatch.setattr(cli, "load_config", lambda config_path: config)
+    monkeypatch.setattr(cli, "EmailNotifier", FailingEmailNotifier)
+
+    exit_code = cli.main()
+    output = capsys.readouterr().out
+
+    assert exit_code == 1
+    assert "Wine Agent: New Test offer detected" in output
+    assert "not sent: connection refused" in output

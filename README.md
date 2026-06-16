@@ -13,6 +13,10 @@ cp config.yaml.example config.yaml
 python main.py run-once
 ```
 
+The example config enables Last Bottle only, so the first `run-once` works without
+Gmail OAuth or SMTP credentials. Enable Gmail and notifications in `config.yaml`
+after the matching credentials are configured.
+
 ## Gmail OAuth
 
 Create a Google OAuth desktop client, download the JSON file, and save it at:
@@ -28,6 +32,14 @@ credentials/gmail_token.json
 ```
 
 Both files are ignored by git.
+
+Set `sources.gmail.enabled: true` in `config.yaml` after the OAuth client file is
+in place.
+
+## Email Notifications
+
+Fill in the SMTP and notification email values in `.env`, then set
+`notifications.enabled: true` in `config.yaml`.
 
 ## Commands
 

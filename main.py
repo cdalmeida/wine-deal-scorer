@@ -95,6 +95,8 @@ def main() -> int:
         print(subject)
         print(body)
         print(f"not sent: {result.error}")
+        if result.error and result.error.startswith("Missing SMTP config:"):
+            return 0
         return 1
 
     return 2

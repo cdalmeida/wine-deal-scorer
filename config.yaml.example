@@ -4,8 +4,8 @@ sources:
     enabled: true
     url: "https://www.lastbottlewines.com/"
   gmail:
-    enabled: true
+    enabled: false
     query: 'from:(lastbottlewines.com OR lastbottle.com) newer_than:7d'
 notifications:
-  enabled: true
+  enabled: false
   channel: email
