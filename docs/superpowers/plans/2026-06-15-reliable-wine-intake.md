@@ -1805,23 +1805,25 @@ git commit -m "feat: add run-once cli orchestration"
 - Modify: `README.md`
 - Modify: `docs/superpowers/plans/2026-06-15-reliable-wine-intake.md`
 
-- [ ] **Step 1: Run quality checks**
+- [x] **Step 1: Run quality checks**
 
-Run: `pytest -v`
+Run: `.venv/bin/python -m pytest -v`
 
-Expected: PASS.
+Expected: PASS. Completed 2026-06-16 with 65 passed.
 
-- [ ] **Step 2: Run CLI smoke checks**
+- [x] **Step 2: Run CLI smoke checks**
 
-Run: `python main.py --help`
+Run: `.venv/bin/python main.py --help`
 
 Expected: output includes `run-once`, `list-recent`, and `test-notification`.
 
-Run: `python main.py list-recent --config config.yaml.example`
+Run: `.venv/bin/python main.py list-recent --config config.yaml.example`
+
+Run: `.venv/bin/python main.py --config config.yaml.example list-recent`
 
 Expected: command exits 0 and prints no offers or prints existing local rows if the database already exists.
 
-- [ ] **Step 3: Review README setup commands**
+- [x] **Step 3: Review README setup commands**
 
 Confirm README includes:
 
@@ -1834,7 +1836,7 @@ cp config.yaml.example config.yaml
 python main.py run-once
 ```
 
-- [ ] **Step 4: Commit final verification updates if README changed**
+- [x] **Step 4: Commit final verification updates if README changed**
 
 If README changed:
 
