@@ -31,9 +31,12 @@ def test_format_offer_email_contains_offer_summary():
 
     assert subject == "Wine Agent: New Last Bottle offer detected"
     assert "2021 Example Cabernet" in body
+    assert "Source: last_bottle" in body
     assert "$59.95" in body
     assert "Free shipping on 2+" in body
     assert "https://example.com/offer" in body
+    assert "2026-06-15T16:30:00+00:00" in body
+    assert "A classic Napa Cabernet with cassis." in body
 
 
 def test_email_notifier_sends_with_injected_smtp():
