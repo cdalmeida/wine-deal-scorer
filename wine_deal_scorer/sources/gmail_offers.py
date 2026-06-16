@@ -12,12 +12,15 @@ from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
+from bs4 import BeautifulSoup
 
 from wine_deal_scorer.models import Offer
 
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
-PRICE_RE = re.compile(r"\$([0-9]+(?:\.[0-9]{2})?)")
+PRICE_RE = re.compile(
+    r"\$\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{2})?|[0-9]+(?:\.[0-9]{2})?)"
+)
 URL_RE = re.compile(r"https?://\S+")
 
 
@@ -110,14 +113,34 @@ def _headers_by_name(message: dict[str, Any]) -> dict[str, str]:
 
 def _extract_body_text(message: dict[str, Any]) -> str:
     payload = message.get("payload", {})
-    body_data = payload.get("body", {}).get("data")
-    if body_data:
-        return _decode_base64url(body_data)
-    for part in payload.get("parts", []):
-        data = part.get("body", {}).get("data")
-        if data and part.get("mimeType", "").startswith("text/"):
-            return _decode_base64url(data)
+    plain_texts: list[str] = []
+    html_texts: list[str] = []
+    _collect_body_texts(payload, plain_texts, html_texts, allow_unknown=True)
+    if plain_texts:
+        return "\n".join(plain_texts)
+    if html_texts:
+        return "\n".join(html_texts)
     return ""
+
+
+def _collect_body_texts(
+    part: dict[str, Any],
+    plain_texts: list[str],
+    html_texts: list[str],
+    *,
+    allow_unknown: bool,
+) -> None:
+    mime_type = part.get("mimeType", "").lower()
+    body_data = part.get("body", {}).get("data")
+    if body_data:
+        decoded = _decode_base64url(body_data)
+        if mime_type == "text/plain" or (allow_unknown and not mime_type):
+            plain_texts.append(decoded)
+        elif mime_type == "text/html":
+            html_texts.append(_html_to_text(decoded))
+
+    for child in part.get("parts", []):
+        _collect_body_texts(child, plain_texts, html_texts, allow_unknown=False)
 
 
 def _decode_base64url(value: str) -> str:
@@ -125,9 +148,16 @@ def _decode_base64url(value: str) -> str:
     return base64.urlsafe_b64decode(f"{value}{padding}").decode("utf-8", errors="replace")
 
 
+def _html_to_text(value: str) -> str:
+    soup = BeautifulSoup(value, "html.parser")
+    text_parts = [soup.get_text("\n", strip=True)]
+    text_parts.extend(anchor["href"] for anchor in soup.find_all("a", href=True))
+    return "\n".join(part for part in text_parts if part)
+
+
 def _find_price(text: str) -> float | None:
     match = PRICE_RE.search(text)
-    return None if match is None else float(match.group(1))
+    return None if match is None else float(match.group(1).replace(",", ""))
 
 
 def _find_url(text: str) -> str | None:
@@ -150,7 +180,10 @@ def _find_vintage(text: str) -> str | None:
 def _parse_date(value: str | None) -> datetime:
     if not value:
         return datetime.now(UTC)
-    parsed = parsedate_to_datetime(value)
+    try:
+        parsed = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return datetime.now(UTC)
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=UTC)
     return parsed.astimezone(UTC)
