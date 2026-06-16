@@ -52,5 +52,5 @@ python main.py test-notification
 ## Cron
 
 ```cron
-*/30 * * * * cd /Users/carlosdalmeida/wine-deal-scorer && /usr/bin/python3 main.py run-once >> logs/wine_agent.log 2>&1
+*/30 * * * * cd /Users/carlosdalmeida/wine-deal-scorer && /Users/carlosdalmeida/wine-deal-scorer/.venv/bin/python main.py run-once >> logs/wine_agent.log 2>&1
 ```
