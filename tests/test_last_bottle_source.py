@@ -112,10 +112,10 @@ def test_price_only_parse_uses_raw_html_hash_as_source_offer_id():
     </main>
     """
 
-    offer = _parse(html, "")
+    offer = _parse(html, "https://www.lastbottlewines.com/")
 
     assert offer.wine_name_raw is None
-    assert offer.url == ""
+    assert offer.url == "https://www.lastbottlewines.com/"
     assert offer.source_offer_id == offer.raw_html_hash
 
 

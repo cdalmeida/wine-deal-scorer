@@ -39,10 +39,11 @@ def parse_last_bottle_offer(html: str, base_url: str) -> Offer:
     url = offer_url or base_url
     vintage = _find_vintage(title or raw_text)
     raw_html_hash = stable_hash(html)
+    stable_url = url if offer_url or title else None
     source_offer_id = _stable_last_bottle_offer_id(
         title=title,
         offer_price=offer_price,
-        url=url,
+        url=stable_url,
         raw_html_hash=raw_html_hash,
     )
 
