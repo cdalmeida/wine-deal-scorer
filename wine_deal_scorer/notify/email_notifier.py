@@ -44,14 +44,14 @@ class EmailNotifier:
         if missing:
             return NotificationResult(sent=False, error=f"Missing SMTP config: {', '.join(missing)}")
 
-        subject, body = format_offer_email(offer)
-        message = EmailMessage()
-        message["Subject"] = subject
-        message["From"] = self.config.email_from
-        message["To"] = self.config.email_to
-        message.set_content(body)
-
         try:
+            subject, body = format_offer_email(offer)
+            message = EmailMessage()
+            message["Subject"] = subject
+            message["From"] = self.config.email_from
+            message["To"] = self.config.email_to
+            message.set_content(body)
+
             with self.smtp_factory(self.config.host, self.config.port) as smtp:
                 smtp.starttls()
                 if self.config.user and self.config.password:
