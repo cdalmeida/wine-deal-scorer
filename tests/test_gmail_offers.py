@@ -232,3 +232,17 @@ def test_write_private_token_uses_owner_read_write_permissions(tmp_path):
 
     assert token_path.read_text(encoding="utf-8") == '{"token": true}'
     assert stat.S_IMODE(token_path.stat().st_mode) == 0o600
+
+
+def test_write_private_token_replaces_permissive_existing_file(tmp_path):
+    token_path = tmp_path / "credentials" / "gmail_token.json"
+    token_path.parent.mkdir()
+    token_path.write_text('{"token": false}', encoding="utf-8")
+    token_path.chmod(0o644)
+    original_inode = token_path.stat().st_ino
+
+    _write_private_token(token_path, '{"token": true}')
+
+    assert token_path.read_text(encoding="utf-8") == '{"token": true}'
+    assert stat.S_IMODE(token_path.stat().st_mode) == 0o600
+    assert token_path.stat().st_ino != original_inode

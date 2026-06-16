@@ -4,6 +4,7 @@ import base64
 import json
 import os
 import re
+import tempfile
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -80,17 +81,57 @@ def _write_private_token(token_path: Path, token_json: str) -> None:
     token_path.parent.mkdir(parents=True, exist_ok=True)
     if should_chmod_parent:
         _chmod_where_possible(token_path.parent, 0o700)
-    fd = os.open(token_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    fd: int | None = None
+    temp_path: Path | None = None
     try:
+        fd, temp_name = tempfile.mkstemp(
+            dir=token_path.parent,
+            prefix=f".{token_path.name}.",
+            suffix=".tmp",
+        )
+        temp_path = Path(temp_name)
+        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as token_file:
+            fd = None
             token_file.write(token_json)
-    finally:
+            token_file.flush()
+            os.fsync(token_file.fileno())
+        os.replace(temp_path, token_path)
+        temp_path = None
         _chmod_where_possible(token_path, 0o600)
+        _fsync_dir_where_possible(token_path.parent)
+    finally:
+        if fd is not None:
+            os.close(fd)
+        if temp_path is not None:
+            _unlink_where_possible(temp_path)
 
 
 def _chmod_where_possible(path: Path, mode: int) -> None:
     try:
         path.chmod(mode)
+    except OSError:
+        pass
+
+
+def _fsync_dir_where_possible(path: Path) -> None:
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def _unlink_where_possible(path: Path) -> None:
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
     except OSError:
         pass
 
