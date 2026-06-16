@@ -28,6 +28,10 @@ class Database:
         return row is not None
 
     def insert_offer(self, offer: Offer) -> int:
+        offer_id, _ = self.insert_offer_result(offer)
+        return offer_id
+
+    def insert_offer_result(self, offer: Offer) -> tuple[int, bool]:
         with closing(self._connect()) as conn, conn:
             cursor = conn.execute(
                 """
@@ -58,7 +62,7 @@ class Database:
                 ),
             )
             if cursor.rowcount == 1:
-                return int(cursor.lastrowid)
+                return int(cursor.lastrowid), True
 
             row = conn.execute(
                 "SELECT id FROM offers WHERE source = ? AND source_offer_id = ?",
@@ -66,7 +70,7 @@ class Database:
             ).fetchone()
         if row is None:
             raise RuntimeError("failed to insert or find offer")
-        return int(row["id"])
+        return int(row["id"]), False
 
     def mark_notified(self, offer_id: int) -> None:
         notified_at = datetime.now(UTC).isoformat()

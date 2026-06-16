@@ -9,17 +9,24 @@ from wine_deal_scorer.config import load_config
 from wine_deal_scorer.db.database import Database
 from wine_deal_scorer.models import Offer
 from wine_deal_scorer.notify.email_notifier import EmailNotifier, format_offer_email
-from wine_deal_scorer.sources.gmail_offers import GmailOfferClient
 from wine_deal_scorer.sources.last_bottle import LastBottleClient
+
+
+def _add_config_argument(
+    parser: argparse.ArgumentParser,
+    *,
+    default: str | object = argparse.SUPPRESS,
+) -> None:
+    parser.add_argument("--config", default=default)
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Local wine deal intake monitor")
-    parser.add_argument("--config", default="config.yaml")
+    _add_config_argument(parser, default="config.yaml")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    subparsers.add_parser("run-once")
-    subparsers.add_parser("list-recent")
-    subparsers.add_parser("test-notification")
+    for command in ("run-once", "list-recent", "test-notification"):
+        subparser = subparsers.add_parser(command)
+        _add_config_argument(subparser)
     return parser
 
 
@@ -33,6 +40,8 @@ def main() -> int:
         if config.sources.last_bottle.enabled:
             sources.append(LastBottleClient(config.sources.last_bottle.url))
         if config.sources.gmail.enabled:
+            from wine_deal_scorer.sources.gmail_offers import GmailOfferClient
+
             sources.append(
                 GmailOfferClient(
                     query=config.sources.gmail.query,
@@ -46,7 +55,7 @@ def main() -> int:
             f"seen={summary.seen} inserted={summary.inserted} "
             f"duplicates={summary.duplicates} notified={summary.notified} errors={summary.errors}"
         )
-        return 1 if summary.errors and summary.inserted == 0 and summary.seen == 0 else 0
+        return 1 if summary.errors > 0 else 0
 
     if args.command == "list-recent":
         db = Database(config.database_path)

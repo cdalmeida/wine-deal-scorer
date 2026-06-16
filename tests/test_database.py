@@ -53,6 +53,19 @@ def test_database_ignores_duplicate_offer(tmp_path):
     assert len(db.list_recent(limit=10)) == 1
 
 
+def test_insert_offer_result_reports_whether_inserted(tmp_path):
+    db = Database(tmp_path / "wine.sqlite3")
+    db.initialize()
+
+    first_id, first_inserted = db.insert_offer_result(sample_offer())
+    second_id, second_inserted = db.insert_offer_result(sample_offer())
+
+    assert first_id == second_id
+    assert first_inserted is True
+    assert second_inserted is False
+    assert len(db.list_recent(limit=10)) == 1
+
+
 def test_insert_offer_returns_existing_id_after_interleaved_duplicate_insert(tmp_path, monkeypatch):
     db_path = tmp_path / "wine.sqlite3"
     db = Database(db_path)

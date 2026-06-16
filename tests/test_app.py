@@ -104,3 +104,111 @@ def test_run_once_counts_duplicate_without_notification(tmp_path):
     assert summary.inserted == 0
     assert summary.duplicates == 1
     assert len(notifier.sent) == 1
+
+
+def test_run_once_uses_insert_result_to_avoid_duplicate_notification(tmp_path, monkeypatch):
+    class Source:
+        def fetch_offers(self):
+            return [sample_offer()]
+
+    class FakeDatabase:
+        def __init__(self, path):
+            self.path = path
+
+        def initialize(self):
+            pass
+
+        def insert_offer_result(self, offer):
+            return 42, False
+
+        def mark_notified(self, offer_id):
+            raise AssertionError("duplicates must not be marked notified")
+
+    class Notifier:
+        def __init__(self):
+            self.sent = []
+
+        def send_offer(self, offer):
+            self.sent.append(offer)
+            return NotificationResult(sent=True)
+
+    monkeypatch.setattr("wine_deal_scorer.app.Database", FakeDatabase)
+    notifier = Notifier()
+
+    summary = run_once(
+        config=sample_config(tmp_path),
+        sources=[Source()],
+        notifier=notifier,
+    )
+
+    assert summary == RunSummary(seen=1, inserted=0, duplicates=1, notified=0, errors=0)
+    assert notifier.sent == []
+
+
+def test_run_once_counts_notifier_exception_as_error(tmp_path):
+    class Source:
+        def fetch_offers(self):
+            return [sample_offer()]
+
+    class Notifier:
+        def send_offer(self, offer):
+            raise RuntimeError("smtp unavailable")
+
+    summary = run_once(
+        config=sample_config(tmp_path),
+        sources=[Source()],
+        notifier=Notifier(),
+    )
+
+    assert summary == RunSummary(seen=1, inserted=1, duplicates=0, notified=0, errors=1)
+
+
+def test_run_once_counts_unsent_notification_as_error(tmp_path):
+    class Source:
+        def fetch_offers(self):
+            return [sample_offer()]
+
+    class Notifier:
+        def send_offer(self, offer):
+            return NotificationResult(sent=False, error="missing recipient")
+
+    summary = run_once(
+        config=sample_config(tmp_path),
+        sources=[Source()],
+        notifier=Notifier(),
+    )
+
+    assert summary == RunSummary(seen=1, inserted=1, duplicates=0, notified=0, errors=1)
+
+
+def test_run_once_counts_mark_notified_exception_as_error(tmp_path, monkeypatch):
+    class Source:
+        def fetch_offers(self):
+            return [sample_offer()]
+
+    class FakeDatabase:
+        def __init__(self, path):
+            self.path = path
+
+        def initialize(self):
+            pass
+
+        def insert_offer_result(self, offer):
+            return 42, True
+
+        def mark_notified(self, offer_id):
+            raise RuntimeError("database locked")
+
+    class Notifier:
+        def send_offer(self, offer):
+            return NotificationResult(sent=True)
+
+    monkeypatch.setattr("wine_deal_scorer.app.Database", FakeDatabase)
+
+    summary = run_once(
+        config=sample_config(tmp_path),
+        sources=[Source()],
+        notifier=Notifier(),
+    )
+
+    assert summary == RunSummary(seen=1, inserted=1, duplicates=0, notified=0, errors=1)

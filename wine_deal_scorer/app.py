@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from typing import Protocol
 
 from wine_deal_scorer.config import AppConfig
 from wine_deal_scorer.db.database import Database
@@ -20,14 +21,19 @@ class RunSummary:
     errors: int
 
 
-class OfferNotifierProtocol:
+class OfferSource(Protocol):
+    def fetch_offers(self) -> list[Offer]:
+        raise NotImplementedError
+
+
+class OfferNotifierProtocol(Protocol):
     def send_offer(self, offer: Offer) -> NotificationResult:
         raise NotImplementedError
 
 
 def run_once(
     config: AppConfig,
-    sources: list[object],
+    sources: list[OfferSource],
     notifier: OfferNotifierProtocol | None,
 ) -> RunSummary:
     db = Database(config.database_path)
@@ -44,18 +50,35 @@ def run_once(
 
         for offer in offers:
             seen += 1
-            if db.offer_exists(offer.source, offer.source_offer_id):
+            offer_id, was_inserted = db.insert_offer_result(offer)
+            if was_inserted:
+                inserted += 1
+            else:
                 duplicates += 1
                 continue
 
-            offer_id = db.insert_offer(offer)
-            inserted += 1
-
             if config.notifications.enabled and notifier is not None:
-                result = notifier.send_offer(offer)
+                try:
+                    result = notifier.send_offer(offer)
+                except Exception as exc:
+                    logger.warning(
+                        "notification_send_failed",
+                        extra={"offer_id": offer_id, "error": str(exc)},
+                    )
+                    errors += 1
+                    continue
+
                 if result.sent:
-                    db.mark_notified(offer_id)
-                    notified += 1
+                    try:
+                        db.mark_notified(offer_id)
+                    except Exception as exc:
+                        logger.warning(
+                            "notification_mark_failed",
+                            extra={"offer_id": offer_id, "error": str(exc)},
+                        )
+                        errors += 1
+                    else:
+                        notified += 1
                 else:
                     logger.warning(
                         "notification_failed",
