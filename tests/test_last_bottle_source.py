@@ -88,6 +88,24 @@ def test_source_offer_id_ignores_marketing_copy_changes():
     assert changed_copy_offer.raw_html_hash != offer.raw_html_hash
 
 
+def test_source_offer_id_ignores_dynamic_login_tracking_links():
+    def html_with_tracking_token(token: str) -> str:
+        return f"""
+        <main>
+          <h1>Palazzo Rivolo Brunello di Montalcino 2020</h1>
+          <div class="price">$75.00</div>
+          <a href="/customer_authentication/login?return_to=%2F%3Fdailyoffer%3Dtrue%26_kx%3D{token}&locale=en">
+            View Offer
+          </a>
+        </main>
+        """
+
+    offer = _parse(html_with_tracking_token("first-token"))
+    refreshed_offer = _parse(html_with_tracking_token("second-token"))
+
+    assert refreshed_offer.source_offer_id == offer.source_offer_id
+
+
 def test_source_offer_id_uses_base_url_when_no_offer_anchor_exists():
     html = """
     <main>
@@ -103,6 +121,20 @@ def test_source_offer_id_uses_base_url_when_no_offer_anchor_exists():
     assert offer.url == "https://www.lastbottlewines.com/"
     assert alternate_base_offer.url == "https://lastbottle.example/"
     assert alternate_base_offer.source_offer_id != offer.source_offer_id
+
+
+def test_parse_last_bottle_offer_ignores_unrelated_product_links():
+    html = """
+    <main>
+      <h1>Palazzo Rivolo Brunello di Montalcino 2020</h1>
+      <div class="price">$75.00</div>
+      <a href="/products/last-bottle-gift-card">Gift Card</a>
+    </main>
+    """
+
+    offer = _parse(html, "https://www.lastbottlewines.com/")
+
+    assert offer.url == "https://www.lastbottlewines.com/"
 
 
 def test_price_only_parse_uses_raw_html_hash_as_source_offer_id():
