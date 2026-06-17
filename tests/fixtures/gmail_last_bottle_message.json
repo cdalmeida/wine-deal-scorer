@@ -1,0 +1,14 @@
+{
+  "id": "18ff-example",
+  "payload": {
+    "headers": [
+      {"name": "Subject", "value": "Last Bottle - 2021 Example Producer Cabernet - $59.95"},
+      {"name": "From", "value": "Last Bottle <offers@lastbottlewines.com>"},
+      {"name": "Date", "value": "Mon, 15 Jun 2026 12:00:00 -0400"}
+    ],
+    "body": {
+      "data": "MjAyMSBFeGFtcGxlIFByb2R1Y2VyIE5hcGEgVmFsbGV5IENhYmVybmV0IFNhdXZpZ25vbiAkNTkuOTUKRnJlZSBzaGlwcGluZyBvbiAyKwpodHRwczovL3d3dy5sYXN0Ym90dGxld2luZXMuY29tL3Byb2R1Y3RzL2V4YW1wbGUtcHJvZHVjZXItY2FiZXJuZXQ="
+    }
+  },
+  "snippet": "2021 Example Producer Napa Valley Cabernet Sauvignon $59.95 Free shipping on 2+"
+}
