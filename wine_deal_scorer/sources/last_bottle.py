@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -15,6 +15,7 @@ PRICE_RE = re.compile(r"\$\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{2})?|[0-9]+(?:\
 VINTAGE_RE = re.compile(r"\b(19[5-9][0-9]|20[0-4][0-9])\b")
 OFFER_PRICE_SELECTORS = [".offer-price", ".price", "[class*=price]", "[id*=price]"]
 EXCLUDED_PRICE_HINTS = ("retail", "list", "msrp", "compare", "savings", "save")
+OFFER_LINK_TEXT_HINTS = ("view offer", "view deal", "buy now", "add to cart", "shop now")
 
 
 class LastBottleClient:
@@ -120,9 +121,13 @@ def _find_shipping_terms(text: str) -> str | None:
 
 def _find_offer_url(soup: BeautifulSoup, base_url: str) -> str | None:
     for anchor in soup.find_all("a", href=True):
-        href = anchor["href"]
-        if "product" in href or "offer" in href:
-            return urljoin(base_url, href)
+        url = urljoin(base_url, anchor["href"])
+        path = urlparse(url).path.lower()
+        link_text = normalize_text(anchor.get_text(" ", strip=True))
+        if ("product" in path or "offer" in path) and any(
+            hint in link_text for hint in OFFER_LINK_TEXT_HINTS
+        ):
+            return url
     return None
 
 
@@ -137,7 +142,7 @@ def _stable_last_bottle_offer_id(
     url: str | None,
     raw_html_hash: str,
 ) -> str:
-    normalized_url = normalize_text(url)
+    normalized_url = _canonical_identity_url(url)
     normalized_title = normalize_text(title)
     if not normalized_url and not normalized_title:
         return raw_html_hash
@@ -152,3 +157,15 @@ def _stable_last_bottle_offer_id(
         ]
     )
     return stable_hash(identity)
+
+
+def _canonical_identity_url(url: str | None) -> str:
+    if not url:
+        return ""
+
+    parsed = urlparse(url)
+    if not parsed.scheme or not parsed.netloc:
+        return normalize_text(url)
+
+    path = parsed.path.rstrip("/") or "/"
+    return normalize_text(f"{parsed.scheme}://{parsed.netloc}{path}")
