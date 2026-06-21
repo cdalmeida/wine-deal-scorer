@@ -7,8 +7,11 @@ from datetime import UTC, datetime
 from wine_deal_scorer.app import run_once
 from wine_deal_scorer.config import load_config
 from wine_deal_scorer.db.database import Database
+from wine_deal_scorer.gmail_service import GmailServiceProvider
 from wine_deal_scorer.models import Offer
-from wine_deal_scorer.notify.email_notifier import EmailNotifier, format_offer_email
+from wine_deal_scorer.notify.email_formatting import format_offer_email
+from wine_deal_scorer.notify.gmail_notifier import GmailApiNotifier
+from wine_deal_scorer.sources.gmail_offers import GmailOfferClient
 from wine_deal_scorer.sources.last_bottle import LastBottleClient
 
 
@@ -30,6 +33,13 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _gmail_service_provider(config) -> GmailServiceProvider:
+    return GmailServiceProvider(
+        client_secret_path=config.gmail.client_secret_path,
+        token_path=config.gmail.token_path,
+    )
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     args = build_parser().parse_args()
@@ -37,19 +47,23 @@ def main() -> int:
 
     if args.command == "run-once":
         sources = []
+        gmail_service_provider = None
+        if config.sources.gmail.enabled or config.notifications.enabled:
+            gmail_service_provider = _gmail_service_provider(config)
         if config.sources.last_bottle.enabled:
             sources.append(LastBottleClient(config.sources.last_bottle.url))
         if config.sources.gmail.enabled:
-            from wine_deal_scorer.sources.gmail_offers import GmailOfferClient
-
             sources.append(
                 GmailOfferClient(
                     query=config.sources.gmail.query,
-                    client_secret_path=config.gmail.client_secret_path,
-                    token_path=config.gmail.token_path,
+                    service_provider=gmail_service_provider,
                 )
             )
-        notifier = EmailNotifier(config.smtp) if config.notifications.enabled else None
+        notifier = (
+            GmailApiNotifier(gmail_service_provider)
+            if config.notifications.enabled
+            else None
+        )
         summary = run_once(config=config, sources=sources, notifier=notifier)
         print(
             f"seen={summary.seen} inserted={summary.inserted} "
@@ -86,7 +100,7 @@ def main() -> int:
             raw_html_hash=None,
             raw_payload=None,
         )
-        notifier = EmailNotifier(config.smtp)
+        notifier = GmailApiNotifier(_gmail_service_provider(config))
         result = notifier.send_offer(offer)
         if result.sent:
             print("test notification sent")
@@ -95,8 +109,6 @@ def main() -> int:
         print(subject)
         print(body)
         print(f"not sent: {result.error}")
-        if result.error and result.error.startswith("Missing SMTP config:"):
-            return 0
         return 1
 
     return 2
