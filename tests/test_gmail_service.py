@@ -60,7 +60,7 @@ def test_provider_builds_and_caches_service(tmp_path):
     provider = GmailServiceProvider(
         client_secret_path=tmp_path / "client.json",
         token_path=token_path,
-        credentials_loader=lambda path, scopes: credentials,
+        credentials_loader=lambda path: credentials,
         service_builder=build_service,
     )
 
@@ -79,7 +79,36 @@ def test_provider_rejects_token_missing_send_scope(tmp_path):
     provider = GmailServiceProvider(
         client_secret_path=tmp_path / "client.json",
         token_path=token_path,
-        credentials_loader=lambda path, scopes: credentials,
+        credentials_loader=lambda path: credentials,
+    )
+
+    with pytest.raises(
+        GmailAuthorizationError,
+        match=r"delete .*gmail_token\.json.*reauthorize",
+    ):
+        provider.get_service()
+
+
+def test_provider_rejects_real_readonly_only_token(tmp_path):
+    token_path = tmp_path / "gmail_token.json"
+    token_path.write_text(
+        json.dumps(
+            {
+                "token": "access-token",
+                "refresh_token": "refresh-token",
+                "token_uri": "https://oauth2.googleapis.com/token",
+                "client_id": "client-id",
+                "client_secret": "client-secret",
+                "scopes": [GMAIL_SCOPES[0]],
+                "expiry": "2099-01-01T00:00:00Z",
+            }
+        ),
+        encoding="utf-8",
+    )
+    provider = GmailServiceProvider(
+        client_secret_path=tmp_path / "client.json",
+        token_path=token_path,
+        service_builder=lambda *args, **kwargs: object(),
     )
 
     with pytest.raises(
@@ -103,7 +132,7 @@ def test_provider_refreshes_and_rewrites_token_privately(tmp_path):
     provider = GmailServiceProvider(
         client_secret_path=tmp_path / "client.json",
         token_path=token_path,
-        credentials_loader=lambda path, scopes: credentials,
+        credentials_loader=lambda path: credentials,
         request_factory=lambda: request,
         service_builder=lambda *args, **kwargs: object(),
     )

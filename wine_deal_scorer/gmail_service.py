@@ -28,7 +28,9 @@ class GmailServiceProvider:
         client_secret_path: Path,
         token_path: Path,
         *,
-        credentials_loader: Callable[..., Any] = Credentials.from_authorized_user_file,
+        credentials_loader: Callable[[str], Any] = (
+            Credentials.from_authorized_user_file
+        ),
         flow_factory: Callable[..., Any] = InstalledAppFlow.from_client_secrets_file,
         request_factory: Callable[[], Any] = Request,
         service_builder: Callable[..., Any] = build,
@@ -55,7 +57,7 @@ class GmailServiceProvider:
     def _load_credentials(self) -> Any:
         credentials = None
         if self.token_path.exists():
-            credentials = self.credentials_loader(str(self.token_path), GMAIL_SCOPES)
+            credentials = self.credentials_loader(str(self.token_path))
             if not credentials.has_scopes(GMAIL_SCOPES):
                 raise GmailAuthorizationError(
                     f"{self.token_path} is missing required Gmail scopes; "
