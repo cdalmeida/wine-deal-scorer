@@ -7,12 +7,6 @@ from wine_deal_scorer.config import load_config
 
 CONFIG_ENV_VARS = (
     "PYTHON_DOTENV_DISABLED",
-    "SMTP_HOST",
-    "SMTP_PORT",
-    "SMTP_USER",
-    "SMTP_PASSWORD",
-    "NOTIFY_EMAIL_FROM",
-    "NOTIFY_EMAIL_TO",
     "GMAIL_CLIENT_SECRET_PATH",
     "GMAIL_TOKEN_PATH",
 )
@@ -40,17 +34,11 @@ sources:
     query: 'from:lastbottlewines.com newer_than:7d'
 notifications:
   enabled: true
-  channel: email
+  channel: gmail
 """.strip(),
         encoding="utf-8",
     )
 
-    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
-    monkeypatch.setenv("SMTP_PORT", "587")
-    monkeypatch.setenv("SMTP_USER", "user@example.com")
-    monkeypatch.setenv("SMTP_PASSWORD", "secret")
-    monkeypatch.setenv("NOTIFY_EMAIL_FROM", "from@example.com")
-    monkeypatch.setenv("NOTIFY_EMAIL_TO", "to@example.com")
     monkeypatch.setenv("GMAIL_CLIENT_SECRET_PATH", "credentials/client.json")
     monkeypatch.setenv("GMAIL_TOKEN_PATH", "credentials/token.json")
 
@@ -62,8 +50,7 @@ notifications:
     assert config.sources.gmail.enabled is False
     assert config.sources.gmail.query == "from:lastbottlewines.com newer_than:7d"
     assert config.notifications.enabled is True
-    assert config.smtp.host == "smtp.example.com"
-    assert config.smtp.port == 587
+    assert config.notifications.channel == "gmail"
     assert config.gmail.client_secret_path == Path("credentials/client.json")
     assert config.gmail.token_path == Path("credentials/token.json")
 
@@ -77,6 +64,15 @@ def test_load_config_defaults_missing_sections(tmp_path, monkeypatch):
     assert config.sources.last_bottle.enabled is True
     assert config.sources.gmail.enabled is False
     assert config.notifications.enabled is False
+
+
+def test_load_config_defaults_notification_channel_to_gmail(tmp_path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text("", encoding="utf-8")
+
+    config = load_config(config_path)
+
+    assert config.notifications.channel == "gmail"
 
 
 def test_load_config_treats_empty_yaml_as_defaults(tmp_path):
@@ -152,13 +148,4 @@ sources:
     )
 
     with pytest.raises(ValueError, match="sources.gmail.enabled"):
-        load_config(config_path)
-
-
-def test_load_config_rejects_invalid_smtp_port(tmp_path, monkeypatch):
-    config_path = tmp_path / "config.yaml"
-    config_path.write_text("", encoding="utf-8")
-    monkeypatch.setenv("SMTP_PORT", "not-a-port")
-
-    with pytest.raises(ValueError, match="SMTP_PORT must be an integer"):
         load_config(config_path)

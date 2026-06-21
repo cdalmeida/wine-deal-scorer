@@ -14,8 +14,8 @@ python main.py run-once
 ```
 
 The example config enables Last Bottle only, so the first `run-once` works without
-Gmail OAuth or SMTP credentials. Enable Gmail and notifications in `config.yaml`
-after the matching credentials are configured.
+Gmail OAuth. Enable Gmail intake or notifications in `config.yaml` after the
+OAuth client is configured.
 
 ## Gmail OAuth
 
@@ -33,13 +33,41 @@ credentials/gmail_token.json
 
 Both files are ignored by git.
 
+The OAuth consent screen must allow both required scopes:
+
+```text
+https://www.googleapis.com/auth/gmail.readonly
+https://www.googleapis.com/auth/gmail.send
+```
+
 Set `sources.gmail.enabled: true` in `config.yaml` after the OAuth client file is
-in place.
+in place to enable Gmail intake.
 
-## Email Notifications
+## Gmail Notifications
 
-Fill in the SMTP and notification email values in `.env`, then set
-`notifications.enabled: true` in `config.yaml`.
+The app uses the same Google OAuth client for Gmail intake and notification
+delivery. Alerts are sent from the authenticated Gmail account back to itself.
+No SMTP credentials or Gmail app password are required.
+
+To enable delivery, set both notification values in `config.yaml`:
+
+```yaml
+notifications:
+  enabled: true
+  channel: gmail
+```
+
+If `credentials/gmail_token.json` was created with only the older
+`gmail.readonly` scope, preserve it as a backup and start a new authorization:
+
+```bash
+mv credentials/gmail_token.json credentials/gmail_token.readonly.backup.json
+.venv/bin/python main.py test-notification
+```
+
+The browser consent flow requests `gmail.readonly` and `gmail.send`, then
+recreates `credentials/gmail_token.json`. The command sends a test alert from
+the authenticated Gmail account to the same account.
 
 ## Commands
 

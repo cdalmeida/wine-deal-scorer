@@ -31,17 +31,7 @@ class SourceConfig:
 @dataclass(frozen=True)
 class NotificationConfig:
     enabled: bool = False
-    channel: str = "email"
-
-
-@dataclass(frozen=True)
-class SmtpConfig:
-    host: str | None
-    port: int
-    user: str | None
-    password: str | None
-    email_from: str | None
-    email_to: str | None
+    channel: str = "gmail"
 
 
 @dataclass(frozen=True)
@@ -55,7 +45,6 @@ class AppConfig:
     database_path: Path
     sources: SourceConfig
     notifications: NotificationConfig
-    smtp: SmtpConfig
     gmail: GmailConfig
 
 
@@ -92,13 +81,6 @@ def _parse_yaml_bool(value: Any, field_name: str) -> bool:
             return False
 
     raise ValueError(f"{field_name} must be a boolean")
-
-
-def _parse_smtp_port() -> int:
-    try:
-        return int(os.getenv("SMTP_PORT", "587"))
-    except ValueError as exc:
-        raise ValueError("SMTP_PORT must be an integer") from exc
 
 
 def load_config(config_path: str | Path = "config.yaml") -> AppConfig:
@@ -139,15 +121,7 @@ def load_config(config_path: str | Path = "config.yaml") -> AppConfig:
                 notifications.get("enabled", False),
                 "notifications.enabled",
             ),
-            channel=str(notifications.get("channel", "email")),
-        ),
-        smtp=SmtpConfig(
-            host=os.getenv("SMTP_HOST"),
-            port=_parse_smtp_port(),
-            user=os.getenv("SMTP_USER"),
-            password=os.getenv("SMTP_PASSWORD"),
-            email_from=os.getenv("NOTIFY_EMAIL_FROM"),
-            email_to=os.getenv("NOTIFY_EMAIL_TO"),
+            channel=str(notifications.get("channel", "gmail")),
         ),
         gmail=GmailConfig(
             client_secret_path=Path(

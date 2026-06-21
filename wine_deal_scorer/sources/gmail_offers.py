@@ -2,24 +2,17 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 import re
-import tempfile
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from pathlib import Path
 from typing import Any
 
-from google.auth.transport.requests import Request
-from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import InstalledAppFlow
-from googleapiclient.discovery import build
 from bs4 import BeautifulSoup
 
+from wine_deal_scorer.gmail_service import GmailServiceProvider
 from wine_deal_scorer.models import Offer
 
 
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 PRICE_RE = re.compile(
     r"\$\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{2})?|[0-9]+(?:\.[0-9]{2})?)"
 )
@@ -27,20 +20,12 @@ URL_RE = re.compile(r"https?://\S+")
 
 
 class GmailOfferClient:
-    def __init__(
-        self,
-        query: str,
-        client_secret_path: Path,
-        token_path: Path,
-        service: Any | None = None,
-    ):
+    def __init__(self, query: str, service_provider: GmailServiceProvider):
         self.query = query
-        self.client_secret_path = client_secret_path
-        self.token_path = token_path
-        self._service = service
+        self.service_provider = service_provider
 
     def fetch_offers(self) -> list[Offer]:
-        service = self._service or self._build_service()
+        service = self.service_provider.get_service()
         result = (
             service.users()
             .messages()
@@ -57,83 +42,6 @@ class GmailOfferClient:
             )
             offers.append(parse_gmail_message(message))
         return offers
-
-    def _build_service(self):
-        creds = None
-        if self.token_path.exists():
-            creds = Credentials.from_authorized_user_file(str(self.token_path), SCOPES)
-        if not creds or not creds.valid:
-            if creds and creds.expired and creds.refresh_token:
-                creds.refresh(Request())
-            else:
-                flow = InstalledAppFlow.from_client_secrets_file(
-                    str(self.client_secret_path), SCOPES
-                )
-                creds = flow.run_local_server(port=0)
-            _write_private_token(self.token_path, creds.to_json())
-        return build("gmail", "v1", credentials=creds)
-
-
-def _write_private_token(token_path: Path, token_json: str) -> None:
-    should_chmod_parent = (
-        not token_path.parent.exists() or token_path.parent.name == "credentials"
-    )
-    token_path.parent.mkdir(parents=True, exist_ok=True)
-    if should_chmod_parent:
-        _chmod_where_possible(token_path.parent, 0o700)
-    fd: int | None = None
-    temp_path: Path | None = None
-    try:
-        fd, temp_name = tempfile.mkstemp(
-            dir=token_path.parent,
-            prefix=f".{token_path.name}.",
-            suffix=".tmp",
-        )
-        temp_path = Path(temp_name)
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as token_file:
-            fd = None
-            token_file.write(token_json)
-            token_file.flush()
-            os.fsync(token_file.fileno())
-        os.replace(temp_path, token_path)
-        temp_path = None
-        _chmod_where_possible(token_path, 0o600)
-        _fsync_dir_where_possible(token_path.parent)
-    finally:
-        if fd is not None:
-            os.close(fd)
-        if temp_path is not None:
-            _unlink_where_possible(temp_path)
-
-
-def _chmod_where_possible(path: Path, mode: int) -> None:
-    try:
-        path.chmod(mode)
-    except OSError:
-        pass
-
-
-def _fsync_dir_where_possible(path: Path) -> None:
-    try:
-        fd = os.open(path, os.O_RDONLY)
-    except OSError:
-        return
-    try:
-        os.fsync(fd)
-    except OSError:
-        pass
-    finally:
-        os.close(fd)
-
-
-def _unlink_where_possible(path: Path) -> None:
-    try:
-        path.unlink()
-    except FileNotFoundError:
-        pass
-    except OSError:
-        pass
 
 
 def parse_gmail_message(message: dict[str, Any]) -> Offer:
