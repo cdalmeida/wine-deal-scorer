@@ -8,4 +8,4 @@ sources:
     query: 'from:(lastbottlewines.com OR lastbottle.com) newer_than:7d'
 notifications:
   enabled: false
-  channel: email
+  channel: gmail
