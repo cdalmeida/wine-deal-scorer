@@ -8,7 +8,6 @@ from wine_deal_scorer.config import (
     GmailSourceConfig,
     LastBottleConfig,
     NotificationConfig,
-    SmtpConfig,
     SourceConfig,
 )
 from wine_deal_scorer.db.database import Database
@@ -22,15 +21,7 @@ def sample_config(tmp_path):
             last_bottle=LastBottleConfig(enabled=True, url="https://example.com"),
             gmail=GmailSourceConfig(enabled=False, query="from:lastbottlewines.com"),
         ),
-        notifications=NotificationConfig(enabled=True, channel="email"),
-        smtp=SmtpConfig(
-            host="smtp.example.com",
-            port=587,
-            user=None,
-            password=None,
-            email_from="from@example.com",
-            email_to="to@example.com",
-        ),
+        notifications=NotificationConfig(enabled=True, channel="gmail"),
         gmail=GmailConfig(
             client_secret_path=Path("credentials/client.json"),
             token_path=Path("credentials/token.json"),
