@@ -23,8 +23,8 @@ that a mystery wine has been definitively identified.
 - Recommendation basis: objective market value and wine quality, not personal taste.
 - Research: independent web evidence; Last Bottle's claimed retail and "best web"
   prices are recorded but are not independent evidence.
-- Mystery wines: a separate low-cost research subagent produces evidence-bounded
-  candidate identities and confidence levels.
+- Mystery wines: a separate GPT-5.6 Luna research subagent produces
+  evidence-bounded candidate identities and confidence levels.
 - Purchase authority: recommendation only. The workflow never purchases wine.
 - Website access: no automated Last Bottle website scanning or scraping.
 - Future fast mode: Gmail push notifications and a small cloud worker, designed as
@@ -96,8 +96,8 @@ For each scheduled or manual run:
 7. Research independent market prices and quality evidence. Normalize prices to the
    same bottle size and distinguish in-stock, out-of-stock, auction, membership,
    and adjacent-vintage comparisons.
-8. For a mystery offer, dispatch the clue record to the low-cost mystery identifier
-   and retain its candidate report separately.
+8. For a mystery offer, dispatch the clue record to the GPT-5.6 Luna mystery
+   identifier and retain its candidate report separately.
 9. Calculate the objective subscores, confidence, risk penalties, final score, and
    recommendation.
 10. Append the complete result to the Google Sheet.
@@ -221,10 +221,11 @@ gate stated explicitly.
 
 ## Mystery-Wine Identification
 
-The mystery identifier is a separate low-cost subagent. When the runtime supports a
-model choice, use `gpt-5.6-terra` with low reasoning effort and a strict research
-timebox. It receives only the normalized clue package and is not allowed to edit the
-ledger or canonical offer record.
+The mystery identifier is a separate subagent using `gpt-5.6-luna` with low
+reasoning effort and a strict research timebox. It receives only the normalized clue
+package and is not allowed to edit the ledger or canonical offer record. If Luna is
+temporarily unavailable, the workflow marks mystery identification as pending
+rather than silently substituting another model.
 
 The clue package includes exact title and phrases, vintage, AVA or appellation,
 variety or blend, format, ABV, stated prices, scores and critics, production count,
@@ -366,8 +367,8 @@ The first version is complete when:
 4. Seller-claimed retail and best-web prices are never treated as independent comps.
 5. The score follows the approved formula, confidence adjustment, penalties, and
    recommendation gates.
-6. Mystery identification uses a separate evidence-bounded low-cost subagent and
-   cannot overwrite disclosed facts or the canonical score.
+6. Mystery identification uses a separate evidence-bounded GPT-5.6 Luna subagent
+   and cannot overwrite disclosed facts or the canonical score.
 7. Partial failures produce explicit incomplete results and safe retries without
    duplicate rows or notifications.
 8. No Last Bottle website scraping or automated purchasing is performed.
