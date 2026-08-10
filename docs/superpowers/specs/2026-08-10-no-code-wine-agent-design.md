@@ -3,9 +3,10 @@
 ## Objective
 
 Create the easiest practical Last Bottle recommendation workflow using an hourly
-Codex heartbeat automation, Gmail, web research, and Google Sheets. Every Last Bottle offer
-email will be evaluated for objective value and wine quality, written to an
-append-only offer ledger, and reported to the user with a concise recommendation.
+Codex heartbeat automation running GPT-5.6 Luna, Gmail, web research, and Google
+Sheets. Every Last Bottle offer email will be evaluated for objective value and wine
+quality, written to an append-only offer ledger, and reported to the user with a
+concise recommendation.
 
 The first version prioritizes low setup and auditability over near-real-time
 execution. It does not scrape Last Bottle's website, place orders, or make claims
@@ -16,6 +17,8 @@ that a mystery wine has been definitively identified.
 - Intake source: official Last Bottle offer emails in the user's connected Gmail.
 - Execution: one hourly Codex heartbeat automation attached to the wine-agent task,
   plus a manual "check now" path in the same task.
+- Execution model: `gpt-5.6-luna` at medium reasoning effort for routine intake,
+  research, scoring, ledger updates, and notifications.
 - Notification policy: notify the user about every newly processed offer, including
   `PASS` and incomplete results.
 - Ledger: append every newly processed offer to a native Google Sheet.
@@ -74,6 +77,22 @@ The first version has six bounded components:
 Each component communicates through a structured offer record. The scorer must not
 re-read marketing prose or invent missing evidence; it uses only normalized facts
 and cited research results.
+
+## Model And Effort Routing
+
+Use `gpt-5.6-luna` for the complete workflow to control recurring execution cost.
+The hourly heartbeat and manual check path use medium reasoning effort because a
+normal run combines structured extraction, multi-source web research, arithmetic,
+and evidence reconciliation.
+
+Mystery-wine inference uses a separate `gpt-5.6-luna` subagent at high reasoning
+effort because clue matching and contradiction analysis are materially harder than
+routine offers. Straightforward retries and dedupe operations remain part of the
+medium-effort main run rather than launching additional agents.
+
+Do not silently substitute Sol, Terra, or another model. If Luna is unavailable,
+retain or create the appropriate pending state and surface the failed run. A model
+change requires explicit user approval.
 
 ## End-to-End Data Flow
 
@@ -221,7 +240,7 @@ gate stated explicitly.
 
 ## Mystery-Wine Identification
 
-The mystery identifier is a separate subagent using `gpt-5.6-luna` with low
+The mystery identifier is a separate subagent using `gpt-5.6-luna` with high
 reasoning effort and a strict research timebox. It receives only the normalized clue
 package and is not allowed to edit the ledger or canonical offer record. If Luna is
 temporarily unavailable, the workflow marks mystery identification as pending
